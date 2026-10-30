@@ -229,7 +229,10 @@ class TestAnsatzBase:
 
     @pytest.mark.parametrize("method", ["adjoint", "parameter_shift"])
     @pytest.mark.parametrize("mode", ["readouts", "hams"])
-    @pytest.mark.parametrize("invalid", ["out_of_range", "readout_type", "hamiltonian_type"])
+    @pytest.mark.parametrize("invalid", [
+        "out_of_range", "readout_type", "hamiltonian_type",
+        "hamiltonian_width_smaller", "hamiltonian_width_larger", "hamiltonian_width_mixed",
+    ])
     def test_failed_measurement_preserves_configuration_and_backward(self, method, mode, invalid):
         ansatz = Ansatz(2)
         ansatz.ry(0, Parameter("theta"))
@@ -247,8 +250,14 @@ class TestAnsatzBase:
             measurement, error = {"readouts": [0, 2]}, ValueError
         elif invalid == "readout_type":
             measurement, error = {"readouts": [0, "bad"]}, TypeError
-        else:
+        elif invalid == "hamiltonian_type":
             measurement, error = {"hams": [ham, "bad"]}, TypeError
+        elif invalid == "hamiltonian_width_smaller":
+            measurement, error = {"hams": Hamiltonian(1)}, ValueError
+        elif invalid == "hamiltonian_width_larger":
+            measurement, error = {"hams": Hamiltonian(3)}, ValueError
+        else:
+            measurement, error = {"hams": [ham, Hamiltonian(1)]}, ValueError
         with pytest.raises(error):
             ansatz.set_measurement(**measurement)
 

@@ -676,7 +676,8 @@ class Ansatz:
             hams (Union[Hamiltonian, list]): Hamiltonians for expectation calculation.
 
         Raises:
-            ValueError: If both or neither are provided.
+            ValueError: If both or neither are provided, or a Hamiltonian's
+                qubit count does not match the circuit.
 
         Examples:
             >>> # Measure qubits 0 and 1
@@ -960,6 +961,11 @@ class Ansatz:
             for ham in hams:
                 if not isinstance(ham, Hamiltonian):
                     raise TypeError(f"Expected Hamiltonian, got {type(ham).__name__}")
+                if ham.num_qubits != self.num_qubits:
+                    raise ValueError(
+                        f"Hamiltonian has {ham.num_qubits} qubits, "
+                        f"but the circuit has {self.num_qubits}."
+                    )
         else:
             raise TypeError(f"Expected Hamiltonian or List[Hamiltonian], got {type(hams).__name__}")
         return hams

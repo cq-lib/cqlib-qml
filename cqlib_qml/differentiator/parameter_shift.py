@@ -136,7 +136,8 @@ class ParameterShiftDifferentiator:
 
         Raises:
             ValueError: If circuit has no parameters or parameters are
-                not properly assigned.
+                not properly assigned, or a Hamiltonian's qubit count does
+                not match the circuit.
             TypeError: If hamiltonians or readouts have invalid types.
 
         Examples:
@@ -174,7 +175,7 @@ class ParameterShiftDifferentiator:
                 )
                 ham.add_term(PauliString.from_str(pauli), 1)
                 hamiltonians.append(ham)
-        hamiltonians = self._check_hamiltonians(hamiltonians)
+        hamiltonians = self._check_hamiltonians(hamiltonians, circuit.num_qubits)
 
         gradients = self._run(circuit, bindings, hamiltonians, initial_state)
         return gradients
@@ -235,18 +236,20 @@ class ParameterShiftDifferentiator:
 
         return gradients
 
-    def _check_hamiltonians(self, hams) -> List[Hamiltonian]:
+    def _check_hamiltonians(self, hams, n_qubits: int) -> List[Hamiltonian]:
         """
         Validate and format Hamiltonians.
 
         Args:
             hams: Hamiltonian or list of Hamiltonians.
+            n_qubits: Circuit width that each Hamiltonian must match.
 
         Returns:
             List[Hamiltonian]: List of validated Hamiltonians.
 
         Raises:
             TypeError: If input has invalid type.
+            ValueError: If a Hamiltonian's qubit count does not match the circuit.
         """
         if isinstance(hams, Hamiltonian):
             hams = [hams]
@@ -254,6 +257,11 @@ class ParameterShiftDifferentiator:
             for i in range(len(hams)):
                 if not isinstance(hams[i], Hamiltonian):
                     raise TypeError(f"Expected Hamiltonian, got {type(hams[i]).__name__}")
+                if hams[i].num_qubits != n_qubits:
+                    raise ValueError(
+                        f"Hamiltonian has {hams[i].num_qubits} qubits, "
+                        f"but the circuit has {n_qubits}."
+                    )
         else:
             raise TypeError(f"Expected Hamiltonian or List[Hamiltonian], got {type(hams).__name__}")
         return hams
