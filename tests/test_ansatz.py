@@ -1,5 +1,7 @@
 import numpy as np
 import pytest
+from cqlib.circuit import Parameter
+from cqlib.qis import Hamiltonian, PauliString
 
 from cqlib_qml.ansatz import Ansatz, BasicQNN, CRADL, CRAML, HEAnsatz
 
@@ -224,6 +226,95 @@ class TestAnsatzBase:
         ansatz.set_measurement(hams=[ham])
         assert ansatz.hams == [ham]
         assert ansatz.out_dim == 1
+
+    @pytest.mark.parametrize("method", ["adjoint", "parameter_shift"])
+    @pytest.mark.parametrize("mode", ["readouts", "hams"])
+    @pytest.mark.parametrize("invalid", ["out_of_range", "readout_type", "hamiltonian_type"])
+    def test_failed_measurement_preserves_configuration_and_backward(self, method, mode, invalid):
+        ansatz = Ansatz(2)
+        ansatz.ry(0, Parameter("theta"))
+        ansatz.assign_weights([.4])
+        ansatz.set_differentiator(method)
+        ham = Hamiltonian.from_pauli(PauliString.from_str("IZ"))
+        ansatz.set_measurement(**{mode: [0] if mode == "readouts" else [ham]})
+        output = ansatz.forward()
+        jacobian = ansatz.weight_jacobian.copy()
+        ansatz.backward(np.ones_like(output))
+        gradient = ansatz.weight_gradients.copy()
+        readouts, hams = ansatz.readouts, ansatz.hams
+
+        if invalid == "out_of_range":
+            measurement, error = {"readouts": [0, 2]}, ValueError
+        elif invalid == "readout_type":
+            measurement, error = {"readouts": [0, "bad"]}, TypeError
+        else:
+            measurement, error = {"hams": [ham, "bad"]}, TypeError
+        with pytest.raises(error):
+            ansatz.set_measurement(**measurement)
+
+        assert ansatz.out_dim == output.shape[1] == 1
+        assert ansatz.readouts is readouts and ansatz.hams is hams
+        np.testing.assert_array_equal(ansatz.weight_jacobian, jacobian)
+        np.testing.assert_array_equal(ansatz.weight_gradients, gradient)
+        ansatz.backward(np.ones_like(output))
+        np.testing.assert_allclose(ansatz.weight_gradients, 2 * gradient)
+        np.testing.assert_allclose(ansatz.forward(), output)
+
+    @pytest.mark.parametrize("method", ["adjoint", "parameter_shift"])
+    @pytest.mark.parametrize("mode", ["readouts", "hams"])
+    @pytest.mark.parametrize("source", ["caller", "property"])
+    def test_mutated_measurement_list_synchronizes_forward_and_backward(self, method, mode, source):
+        ansatz = Ansatz(2)
+        ansatz.ry(0, Parameter("theta"))
+        ansatz.assign_weights([.4])
+        ansatz.set_differentiator(method)
+        measurement = ([0, 1] if mode == "readouts" else [
+            Hamiltonian.from_pauli(PauliString.from_str(pauli)) for pauli in ("IZ", "ZI")
+        ])
+        ansatz.set_measurement(**{mode: measurement})
+        assert ansatz.forward().shape == (1, 2)
+
+        (measurement if source == "caller" else getattr(ansatz, mode)).pop()
+        output = ansatz.forward()
+
+        assert output.shape == (1, 1)
+        assert ansatz.out_dim == 1
+        assert ansatz.weight_jacobian.shape == (1, 1, 1)
+        ansatz.backward()
+        np.testing.assert_allclose(ansatz.weight_gradients, [-np.sin(.4)], atol=1e-12)
+        ansatz.zero_grad()
+        ansatz.backward(np.ones_like(output))
+        np.testing.assert_allclose(ansatz.weight_gradients, [-np.sin(.4)], atol=1e-12)
+
+    @pytest.mark.parametrize("method", ["adjoint", "parameter_shift"])
+    @pytest.mark.parametrize("target", ["readouts", "hams"])
+    def test_measurement_switch_updates_dimension_and_invalidates_forward(self, method, target):
+        ansatz = Ansatz(2)
+        ansatz.ry(0, Parameter("theta"))
+        ansatz.assign_weights([.4])
+        ansatz.set_differentiator(method)
+        ham = Hamiltonian.from_pauli(PauliString.from_str("IZ"))
+        if target == "readouts":
+            ansatz.set_measurement(hams=[ham])
+            measurement, expected = {"readouts": [0, 1]}, [[np.cos(.4), 1.]]
+        else:
+            ansatz.set_measurement(readouts=[0])
+            ham_x = Hamiltonian.from_pauli(PauliString.from_str("IX"))
+            measurement, expected = {"hams": [ham, ham_x]}, [[np.cos(.4), np.sin(.4)]]
+        ansatz.forward()
+
+        ansatz.set_measurement(**measurement)
+
+        assert ansatz.out_dim == 2
+        assert (ansatz.hams is None) == (target == "readouts")
+        assert (ansatz.readouts is None) == (target == "hams")
+        with pytest.raises(ValueError, match="forward"):
+            ansatz.backward()
+        np.testing.assert_allclose(ansatz.forward(), expected, atol=1e-12)
+        assert ansatz.weight_jacobian.shape == (1, 2, 1)
+        ansatz.backward()
+        expected_gradient = -np.sin(.4) + (np.cos(.4) if target == "hams" else 0.)
+        np.testing.assert_allclose(ansatz.weight_gradients, [expected_gradient], atol=1e-10)
 
     def test_freeze_and_unfreeze(self):
         ansatz = BasicQNN(n_qubits=3, layers=["XX"])
