@@ -490,8 +490,12 @@ ZZFeatureEncoder 受量子核方法启发，使用 ZZ 纠缠门创建特征空�
 
 | 参数 | 类型 | 描述 |
 |------|------|------|
-| `n_repeats` | int | 编码层重复次数 |
+| `n_repeats` | int | 编码层重复次数，必须为非负整数，默认值为 2 |
 | `entanglement` | str | 纠缠模式：`"linear"`, `"full"`, `"circular"` |
+
+`n_repeats` 接受 Python 和 NumPy 整数，不接受布尔值或浮点数。负数在构造时抛出
+`ValueError`，类型不合法时抛出 `TypeError`。数值入口 `encoder(data)` 允许 `0`，
+此时每个样本返回空线路（单位操作）；符号入口 `to_ansatz()` 仍要求重复次数大于零。
 
 ### 纠缠模式
 

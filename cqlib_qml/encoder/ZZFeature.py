@@ -44,7 +44,9 @@ class ZZFeatureEncoder:
         3. Creating entanglement with RZZ gates
 
     Args:
-        n_repeats (int): Number of times to repeat the encoding layers.
+        n_repeats (int): Nonnegative number of encoding layers. Python and
+            NumPy integers are accepted, excluding booleans. Zero produces
+            empty numerical circuits; to_ansatz requires a positive value.
             Defaults to 2.
         entanglement (str): Entanglement pattern.
             Options: "linear", "full", "circular".
@@ -55,7 +57,8 @@ class ZZFeatureEncoder:
         _entanglement (str): Entanglement pattern.
 
     Raises:
-        ValueError: If entanglement pattern is not supported.
+        TypeError: If n_repeats is not an integer or is a boolean.
+        ValueError: If n_repeats is negative or entanglement is unsupported.
 
     Examples:
         >>> # Linear entanglement: nearest-neighbor connections
@@ -79,18 +82,25 @@ class ZZFeatureEncoder:
         Initialize a ZZFeatureEncoder instance.
 
         Args:
-            n_repeats (int): Number of repetitions. Defaults to 2.
+            n_repeats (int): Nonnegative integer repetitions, excluding booleans.
+                Zero produces empty numerical circuits; to_ansatz requires
+                a positive value. Defaults to 2.
             entanglement (str): Entanglement pattern. Defaults to "linear".
 
         Raises:
-            ValueError: If entanglement pattern is not supported.
+            TypeError: If n_repeats is not an integer or is a boolean.
+            ValueError: If n_repeats is negative or entanglement is unsupported.
         """
         if entanglement not in ZZFeatureEncoder.__ENTANGLEMENT:
             raise ValueError(
                 f"ZZFeatureMap only supports three entanglements: "
                 f"'linear', 'full', and 'circular', got '{entanglement}'."
             )
-        self._n_repeats = n_repeats
+        if isinstance(n_repeats, (bool, np.bool_)) or not isinstance(n_repeats, (int, np.integer)):
+            raise TypeError("n_repeats must be a nonnegative integer")
+        if n_repeats < 0:
+            raise ValueError("n_repeats must be a nonnegative integer")
+        self._n_repeats = int(n_repeats)
         self._entanglement = entanglement
 
     def _get_entanglement_pairs(self, n_qubits: int) -> List[tuple]:
