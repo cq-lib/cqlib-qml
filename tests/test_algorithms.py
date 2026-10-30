@@ -110,6 +110,29 @@ class TestQKM:
         qkm.clear_cache()
         assert qkm._circuit_cache == {}
 
+    @pytest.mark.parametrize("encoder", [AngleEncoder(), AngleEncoder("dense"), ZZFeatureEncoder()])
+    @pytest.mark.parametrize("cached", [False, True])
+    @pytest.mark.parametrize("side", ["self", "X", "Y"])
+    @pytest.mark.parametrize("imaginary", [0., .7])
+    @pytest.mark.filterwarnings("error::numpy.exceptions.ComplexWarning")
+    def test_complex_rotation_features_rejected_before_cache(self, encoder, cached, side, imaginary):
+        qkm = QKM(encoder)
+        real = np.array([[.2, .4], [.6, .8]])
+        if cached:
+            expected = qkm.kernel(real)
+        snapshot = (qkm._feature_dim, qkm._n_qubits, qkm._circuit_cache.copy())
+        complex_data = real.astype(complex)
+        complex_data[1, 0] += imaginary * 1j
+        args = {"self": (complex_data,), "X": (complex_data, real),
+                "Y": (real, complex_data)}[side]
+
+        with pytest.raises(ValueError, match="real"):
+            qkm.kernel(*args)
+
+        assert (qkm._feature_dim, qkm._n_qubits, qkm._circuit_cache) == snapshot
+        if cached:
+            np.testing.assert_array_equal(qkm.kernel(real), expected)
+
     def test_kernel_1d_input(self):
         """Test kernel computation with 1D input."""
         encoder = AngleEncoder(mode="classical")

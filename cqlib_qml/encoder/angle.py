@@ -138,10 +138,13 @@ class AngleEncoder:
 
         Args:
             data (np.ndarray): Input data array. Can be 1D (single sample)
-                or 2D (multiple samples).
+                or 2D (multiple samples). Features must be real-valued.
 
         Returns:
             list: List of Circuit objects with angle encoding.
+
+        Raises:
+            ValueError: Features are complex, even if their imaginary parts are zero.
 
         Examples:
             >>> # Single sample
@@ -151,6 +154,11 @@ class AngleEncoder:
             >>> data = np.array([[0.5, 0.3], [0.7, 0.2]])
             >>> circuits = encoder(data)
         """
+        if np.iscomplexobj(data) or (
+            isinstance(data, np.ndarray) and data.dtype.kind == "O"
+            and any(np.iscomplexobj(value) for value in data.flat)
+        ):
+            raise ValueError("Angle encoding requires real-valued features; complex inputs are not supported.")
         data = np.array([data]) if data.ndim == 1 else data
         n_dim = len(data) if data.ndim == 1 else data.shape[1]
         if self._mode == "classical":

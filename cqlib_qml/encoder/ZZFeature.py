@@ -171,10 +171,13 @@ class ZZFeatureEncoder:
 
         Args:
             data (np.ndarray): Input data of shape (n_samples, n_features).
-                Should match n_qubits.
+                Should match n_qubits. Features must be real-valued.
 
         Returns:
             List[Circuit]: List of circuits with ZZFeatureMap encoding.
+
+        Raises:
+            ValueError: Features are complex, even if their imaginary parts are zero.
 
         Examples:
             >>> # Single sample
@@ -184,6 +187,11 @@ class ZZFeatureEncoder:
             >>> data = np.array([[0.5, 0.3], [0.7, 0.2]])
             >>> circuits = encoder(data)
         """
+        if np.iscomplexobj(data) or (
+            isinstance(data, np.ndarray) and data.dtype.kind == "O"
+            and any(np.iscomplexobj(value) for value in data.flat)
+        ):
+            raise ValueError("ZZ encoding requires real-valued features; complex inputs are not supported.")
         data = np.array([data]) if data.ndim == 1 else data
         n_qubits = len(data) if data.ndim == 1 else data.shape[1]
         enc_cirs = []

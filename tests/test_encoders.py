@@ -210,3 +210,21 @@ class TestZZFeatureEncoder:
     def test_invalid_entanglement(self):
         with pytest.raises(ValueError, match="ZZFeatureMap only supports three entanglements"):
             ZZFeatureEncoder(entanglement="invalid")
+
+
+@pytest.mark.parametrize("encoder", [AngleEncoder(), AngleEncoder("dense"), ZZFeatureEncoder()])
+@pytest.mark.parametrize("dtype", [np.complex64, np.complex128, object])
+@pytest.mark.parametrize("imaginary", [0., .7])
+@pytest.mark.parametrize("batched", [False, True])
+@pytest.mark.filterwarnings("error::numpy.exceptions.ComplexWarning")
+def test_rotation_encoders_reject_complex_features(encoder, dtype, imaginary, batched):
+    # Object arrays can also hold NumPy complex scalars that silently cast to float.
+    values = np.array([np.complex128(.2 + imaginary * 1j), .4], dtype=dtype)
+    data = np.stack([values, values]) if batched else values
+    with pytest.raises(ValueError, match="real"):
+        encoder(data)
+
+
+def test_zero_repeat_zz_rejects_complex_features():
+    with pytest.raises(ValueError, match="real"):
+        ZZFeatureEncoder(n_repeats=0)(np.array([.2 + .7j, .4]))
