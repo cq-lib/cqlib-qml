@@ -12,7 +12,7 @@ Angle and ZZ encoders provide `encoder.to_ansatz(body, num_features=...)` to cre
 
 ## Installation
 
-Python 3.11 or later and cqlib 2.0.0b3 or later are required.
+Python 3.11 or later and cqlib 2.0.0 or later are required.
 
 Install from source:
 

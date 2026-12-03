@@ -12,7 +12,7 @@ Angle、ZZ 编码器提供 `encoder.to_ansatz(body, num_features=...)`，自动�
 
 ## 安装说明
 
-环境要求：Python 3.11 及以上版本，cqlib 2.0.0b3 及以上版本。
+环境要求：Python 3.11 及以上版本，cqlib 2.0.0 及以上版本。
 
 从源码安装：
 

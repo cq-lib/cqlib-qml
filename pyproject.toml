@@ -8,6 +8,7 @@ license = "Apache-2.0"
 readme = "README.md"
 requires-python = ">=3.11"
 classifiers = [
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",
@@ -17,6 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Physics",
@@ -49,7 +51,7 @@ Issues = "https://github.com/cq-lib/cqlib-qml/issues"
 include = ["cqlib_qml*"]
 
 [build-system]
-requires = ["setuptools>=80.0", "wheel"]
+requires = ["setuptools>=83.0.0", "wheel>=0.38.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.ruff]
