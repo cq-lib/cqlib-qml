@@ -211,7 +211,8 @@ class ParameterShiftDifferentiator:
                 if not (original.instruction.is_standard or original.instruction.is_mcgate):
                     raise ValueError("Parameterized custom instructions do not support parameter shift")
                 name = str(original.instruction.standard_gate).split(".")[-1].split("(")[0]
-                if name in {"RX", "RY", "RZ", "RXX", "RYY", "RZZ", "RZX", "Phase", "U"}:
+                if name in {"RX", "RY", "RZ", "RXX", "RYY", "RZZ", "RZX",
+                            "PauliRXX", "PauliRYY", "PauliRZZ", "PauliRZX", "Phase", "U"}:
                     gate_shifts = [self._shift]
                     gate_weights = [1 / (2 * np.sin(self._shift))]
                 else:

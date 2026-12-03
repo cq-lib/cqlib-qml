@@ -33,7 +33,7 @@ import numpy as np
 from typing import Union, Sequence, Optional, List, Dict
 
 from cqlib.circuit import Circuit, Parameter, Qubit, ValueOperation, Instruction
-from cqlib.circuit.gates import *
+from cqlib.circuit.gates import Directive, MCGate, StandardGate, UnitaryGate
 from cqlib.qis import Hamiltonian, PauliString
 from cqlib.qis.state import Statevector
 from cqlib_qml.optimizer import *
@@ -1222,25 +1222,25 @@ class Ansatz:
 
     def rxx(self, a: int | Qubit, b: int | Qubit, theta: float | Parameter) -> None:
         """Append an Ising XX coupling gate."""
-        self._circuit.rxx(a, b, theta)
+        self._circuit.pauli_rxx(a, b, theta)
         self._assigned_cir = None
         self._invalidate_gradients()
 
     def ryy(self, a: int | Qubit, b: int | Qubit, theta: float | Parameter) -> None:
         """Append an Ising YY coupling gate."""
-        self._circuit.ryy(a, b, theta)
+        self._circuit.pauli_ryy(a, b, theta)
         self._assigned_cir = None
         self._invalidate_gradients()
 
     def rzz(self, a: int | Qubit, b: int | Qubit, theta: float | Parameter) -> None:
         """Append an Ising ZZ coupling gate."""
-        self._circuit.rzz(a, b, theta)
+        self._circuit.pauli_rzz(a, b, theta)
         self._assigned_cir = None
         self._invalidate_gradients()
 
     def rzx(self, a: int | Qubit, b: int | Qubit, theta: float | Parameter) -> None:
         """Append an Ising ZX coupling gate."""
-        self._circuit.rzx(a, b, theta)
+        self._circuit.pauli_rzx(a, b, theta)
         self._assigned_cir = None
         self._invalidate_gradients()
 

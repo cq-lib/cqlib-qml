@@ -47,7 +47,7 @@ def test_zz_operation_order_repetition_boundaries_and_body(n, topology, pairs, r
     result = ZZFeatureEncoder(repeats, topology).to_ansatz(body(n), num_features=n)
     layer = ([('H', (i,)) for i in range(n)]
              + [('RZ', (i,)) for i in range(n)]
-             + [('RZZ', edge) for edge in pairs])
+             + [('PauliRZZ', edge) for edge in pairs])
     assert operation_sequence(result) == layer * repeats + [('RY', (0,))]
 
 

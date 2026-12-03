@@ -39,7 +39,8 @@ def finite_difference(fun, bindings):
     return result
 
 
-GATES = ["rx", "ry", "rz", "rxx", "ryy", "rzz", "rzx", "crx", "cry", "crz",
+GATES = ["rx", "ry", "rz", "pauli_rxx", "pauli_ryy", "pauli_rzz", "pauli_rzx",
+         "crx", "cry", "crz",
          "u", "rxy", "xy", "xy2p", "xy2m", "phase", "fsim", "mcry"]
 
 
@@ -57,7 +58,7 @@ def test_gate_gradients_against_finite_difference(gate):
         getattr(circuit, gate)(*( [1, 2] if gate == "fsim" else [1]), t, p)
     elif gate == "mcry":
         circuit.append_mc_gate(MCGate(2, StandardGate.RY(t)), [0, 1, 2])
-    elif gate in ("rxx", "ryy", "rzz", "rzx", "crx", "cry", "crz"):
+    elif gate in ("pauli_rxx", "pauli_ryy", "pauli_rzz", "pauli_rzx", "crx", "cry", "crz"):
         getattr(circuit, gate)(1, 2, t)
     else:
         getattr(circuit, gate)(1, t)

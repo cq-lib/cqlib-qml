@@ -172,7 +172,7 @@ class ZZFeatureEncoder:
             for i, value in enumerate(values):
                 circuit.rz(i, 2 * np.pi * value)
             for i, j in self._get_entanglement_pairs(len(names)):
-                circuit.rzz(i, j, (np.pi - values[i]) * (np.pi - values[j]))
+                circuit.pauli_rzz(i, j, (np.pi - values[i]) * (np.pi - values[j]))
         return circuit
 
     def __call__(self, data: np.ndarray) -> List[Circuit]:
@@ -217,7 +217,7 @@ class ZZFeatureEncoder:
                 # Apply entanglement
                 pairs = self._get_entanglement_pairs(n_qubits)
                 for i, j in pairs:
-                    circuit.rzz(i, j, (np.pi - vec[i]) * (np.pi - vec[j]))
+                    circuit.pauli_rzz(i, j, (np.pi - vec[i]) * (np.pi - vec[j]))
             enc_cirs.append(circuit)
 
         return enc_cirs
