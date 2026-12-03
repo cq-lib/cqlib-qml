@@ -33,7 +33,7 @@ import numpy as np
 from typing import Union, Sequence, Optional, List, Dict
 
 from cqlib.circuit import Circuit, Parameter, Qubit, ValueOperation, Instruction
-from cqlib.circuit.gates import *
+from cqlib.circuit.gates import Directive, MCGate, StandardGate, UnitaryGate
 from cqlib.qis import Hamiltonian, PauliString
 from cqlib.qis.state import Statevector
 from cqlib_qml.optimizer import *
@@ -560,6 +560,7 @@ class Ansatz:
             quantum_state = self._validate_vectors(quantum_state, self.num_qubits)
         circuits, bindings_list = self._get_fwd_circuits(X)
         expectations = self._fwd(circuits, quantum_state, bindings_list)
+        self._out_dim = expectations.shape[1]
         self._forward_valid = retain_derived
         return expectations
 
@@ -668,13 +669,15 @@ class Ansatz:
 
         Exactly one of `readouts` or `hams` must be provided.
         Setting either replaces the previous measurement mode.
+        Invalid configurations leave the current measurement and forward cache intact.
 
         Args:
             readouts (Union[int, list]): Qubit indices for Pauli-Z measurement.
             hams (Union[Hamiltonian, list]): Hamiltonians for expectation calculation.
 
         Raises:
-            ValueError: If both or neither are provided.
+            ValueError: If both or neither are provided, or a Hamiltonian's
+                qubit count does not match the circuit.
 
         Examples:
             >>> # Measure qubits 0 and 1
@@ -692,13 +695,17 @@ class Ansatz:
         kwargs_key = kwargs_keys[0]
         kwargs_val = list(kwargs.values())[0]
         if kwargs_key == "readouts":
-            self._readouts = self._validate_readouts(kwargs_val)
-            self._hams = None
+            readouts = self._validate_readouts(kwargs_val)
+            hams = None
         elif kwargs_key == "hams":
-            self._hams = self._validate_hamiltonians(kwargs_val)
-            self._readouts = None
+            hams = self._validate_hamiltonians(kwargs_val)
+            readouts = None
         else:
             raise ValueError(f"Expected 'readouts' or 'hams', got {kwargs_key}.")
+        out_dim = len(readouts if readouts is not None else hams)
+        self._readouts = readouts
+        self._hams = hams
+        self._out_dim = out_dim
         self._invalidate_gradients()
 
     def freeze(self) -> None:
@@ -951,10 +958,14 @@ class Ansatz:
         if isinstance(hams, Hamiltonian):
             hams = [hams]
         if isinstance(hams, list):
-            self._out_dim = len(hams)
             for ham in hams:
                 if not isinstance(ham, Hamiltonian):
                     raise TypeError(f"Expected Hamiltonian, got {type(ham).__name__}")
+                if ham.num_qubits != self.num_qubits:
+                    raise ValueError(
+                        f"Hamiltonian has {ham.num_qubits} qubits, "
+                        f"but the circuit has {self.num_qubits}."
+                    )
         else:
             raise TypeError(f"Expected Hamiltonian or List[Hamiltonian], got {type(hams).__name__}")
         return hams
@@ -966,7 +977,6 @@ class Ansatz:
         if isinstance(readouts, list):
             if len(set(readouts)) != len(readouts):
                 raise ValueError("readout must be a list of non-repeating integers.")
-            self._out_dim = len(readouts)
             for readout in readouts:
                 if not isinstance(readout, int):
                     raise TypeError(f"Expected int, got {type(readout).__name__}")
@@ -1212,25 +1222,25 @@ class Ansatz:
 
     def rxx(self, a: int | Qubit, b: int | Qubit, theta: float | Parameter) -> None:
         """Append an Ising XX coupling gate."""
-        self._circuit.rxx(a, b, theta)
+        self._circuit.pauli_rxx(a, b, theta)
         self._assigned_cir = None
         self._invalidate_gradients()
 
     def ryy(self, a: int | Qubit, b: int | Qubit, theta: float | Parameter) -> None:
         """Append an Ising YY coupling gate."""
-        self._circuit.ryy(a, b, theta)
+        self._circuit.pauli_ryy(a, b, theta)
         self._assigned_cir = None
         self._invalidate_gradients()
 
     def rzz(self, a: int | Qubit, b: int | Qubit, theta: float | Parameter) -> None:
         """Append an Ising ZZ coupling gate."""
-        self._circuit.rzz(a, b, theta)
+        self._circuit.pauli_rzz(a, b, theta)
         self._assigned_cir = None
         self._invalidate_gradients()
 
     def rzx(self, a: int | Qubit, b: int | Qubit, theta: float | Parameter) -> None:
         """Append an Ising ZX coupling gate."""
-        self._circuit.rzx(a, b, theta)
+        self._circuit.pauli_rzx(a, b, theta)
         self._assigned_cir = None
         self._invalidate_gradients()
 

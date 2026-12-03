@@ -292,9 +292,8 @@ class QKM:
         self._circuit_cache = candidate._circuit_cache
         return result
 
-    @staticmethod
-    def _validate_samples(data, name):
-        """Accept one sample or a nonempty numeric batch, including complex amplitudes."""
+    def _validate_samples(self, data, name):
+        """Validate samples before cache lookup; only amplitude encoding accepts complex values."""
         try:
             data = np.asarray(data)
         except (TypeError, ValueError) as error:
@@ -305,6 +304,8 @@ class QKM:
             raise ValueError(f"{name} must be a nonempty one- or two-dimensional array.")
         if data.dtype.kind not in 'biufc' or not np.all(np.isfinite(data)):
             raise ValueError(f"{name} must contain finite numeric values.")
+        if np.iscomplexobj(data) and not isinstance(self._encoder, AmplitudeEncoder):
+            raise ValueError(f"{name} must contain real-valued features for {type(self._encoder).__name__}.")
         return data
 
     def _compute_kernel(self, X, Y, symmetric):

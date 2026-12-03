@@ -153,6 +153,41 @@ class TestAdjointDifferentiator:
             diff.run(circuit, {}, readouts=[0])
 
 
+@pytest.mark.parametrize("factory", [AdjointDifferentiator, ParameterShiftDifferentiator])
+@pytest.mark.parametrize("width", [0, 1, 3])
+@pytest.mark.parametrize("mixed", [False, True])
+def test_gradient_rejects_hamiltonian_width_mismatch(factory, width, mixed):
+    circuit = Circuit(2)
+    circuit.ry(0, Parameter("theta"))
+    bindings = {"theta": .4}
+    kwargs = ({"state_vector": _simulate(circuit.assign_parameters(bindings))}
+              if factory is AdjointDifferentiator else {})
+    ham = Hamiltonian(width)
+    if width:
+        ham.add_term(PauliString.from_str("Z" * width), 1.)
+    hams = [Hamiltonian(2), ham] if mixed else ham
+
+    with pytest.raises(ValueError, match=f"Hamiltonian has {width} qubits, but the circuit has 2"):
+        factory().run(circuit, bindings, hamiltonians=hams, **kwargs)
+
+
+@pytest.mark.parametrize("factory", [AdjointDifferentiator, ParameterShiftDifferentiator])
+def test_gradient_explicit_qubit_positions_and_zero_hamiltonian(factory):
+    circuit = Circuit(2)
+    circuit.ry(0, Parameter("a"))
+    circuit.ry(1, Parameter("b"))
+    bindings = {"a": .4, "b": -.7}
+    kwargs = ({"state_vector": _simulate(circuit.assign_parameters(bindings))}
+              if factory is AdjointDifferentiator else {})
+    hams = [Hamiltonian.from_pauli(PauliString.from_str(label)) for label in ("IZ", "ZI")]
+    hams.append(Hamiltonian(2))
+
+    gradients = factory().run(circuit, bindings, hamiltonians=hams, **kwargs)
+
+    np.testing.assert_allclose(gradients["a"], [-np.sin(.4), 0., 0.], atol=1e-12)
+    np.testing.assert_allclose(gradients["b"], [0., -np.sin(-.7), 0.], atol=1e-12)
+
+
 class TestParameterShiftDifferentiator:
     def test_init_default(self):
         diff = ParameterShiftDifferentiator()

@@ -188,6 +188,28 @@ class TestQubitLattice:
 
 
 class TestZZFeatureEncoder:
+    @pytest.mark.parametrize("n_repeats", [-1, np.int64(-2)])
+    def test_negative_repeats_rejected_at_construction(self, n_repeats):
+        with pytest.raises(ValueError, match="n_repeats must be a nonnegative integer"):
+            ZZFeatureEncoder(n_repeats=n_repeats)
+
+    @pytest.mark.parametrize("n_repeats", [True, False, np.bool_(True), np.bool_(False),
+                                          1.0, 1.5, "2", None])
+    def test_noninteger_repeats_rejected_at_construction(self, n_repeats):
+        with pytest.raises(TypeError, match="n_repeats must be a nonnegative integer"):
+            ZZFeatureEncoder(n_repeats=n_repeats)
+
+    @pytest.mark.parametrize("n_repeats", [0, np.int64(0)])
+    @pytest.mark.parametrize("batched", [False, True])
+    def test_zero_repeats_preserve_identity_encoding(self, n_repeats, batched):
+        data = np.array([[.2, .4], [-.3, .7]]) if batched else np.array([.2, .4])
+        circuits = ZZFeatureEncoder(n_repeats=n_repeats)(data)
+        assert len(circuits) == (2 if batched else 1)
+        for circuit in circuits:
+            assert circuit.num_qubits == 2
+            assert len(circuit) == 0
+            np.testing.assert_array_equal(circuit.to_matrix(), np.eye(4))
+
     def test_linear_entanglement(self):
         encoder = ZZFeatureEncoder(n_repeats=2, entanglement="linear")
         data = np.array([0.5, 0.3, 0.7])
@@ -210,3 +232,21 @@ class TestZZFeatureEncoder:
     def test_invalid_entanglement(self):
         with pytest.raises(ValueError, match="ZZFeatureMap only supports three entanglements"):
             ZZFeatureEncoder(entanglement="invalid")
+
+
+@pytest.mark.parametrize("encoder", [AngleEncoder(), AngleEncoder("dense"), ZZFeatureEncoder()])
+@pytest.mark.parametrize("dtype", [np.complex64, np.complex128, object])
+@pytest.mark.parametrize("imaginary", [0., .7])
+@pytest.mark.parametrize("batched", [False, True])
+@pytest.mark.filterwarnings("error::numpy.exceptions.ComplexWarning")
+def test_rotation_encoders_reject_complex_features(encoder, dtype, imaginary, batched):
+    # Object arrays can also hold NumPy complex scalars that silently cast to float.
+    values = np.array([np.complex128(.2 + imaginary * 1j), .4], dtype=dtype)
+    data = np.stack([values, values]) if batched else values
+    with pytest.raises(ValueError, match="real"):
+        encoder(data)
+
+
+def test_zero_repeat_zz_rejects_complex_features():
+    with pytest.raises(ValueError, match="real"):
+        ZZFeatureEncoder(n_repeats=0)(np.array([.2 + .7j, .4]))

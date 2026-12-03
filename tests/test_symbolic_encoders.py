@@ -47,7 +47,7 @@ def test_zz_operation_order_repetition_boundaries_and_body(n, topology, pairs, r
     result = ZZFeatureEncoder(repeats, topology).to_ansatz(body(n), num_features=n)
     layer = ([('H', (i,)) for i in range(n)]
              + [('RZ', (i,)) for i in range(n)]
-             + [('RZZ', edge) for edge in pairs])
+             + [('PauliRZZ', edge) for edge in pairs])
     assert operation_sequence(result) == layer * repeats + [('RY', (0,))]
 
 
@@ -143,16 +143,19 @@ def test_feature_count_validation(encoder, bad):
         encoder.to_ansatz(q, num_features=bad)
 
 
-@pytest.mark.parametrize('bad', [True, np.bool_(True), 1.5, '2', None, 0, -1])
-def test_repeat_validation_only_new_entry(bad):
-    encoder = ZZFeatureEncoder(bad)
+@pytest.mark.parametrize('zero', [0, np.int64(0)])
+def test_zero_repeats_rejected_by_symbolic_entry(zero):
+    encoder = ZZFeatureEncoder(zero)
     q = body()
-    with source_unchanged(q), pytest.raises((TypeError, ValueError), match='n_repeats'):
+    with source_unchanged(q), pytest.raises(ValueError, match='n_repeats must be a positive integer'):
         encoder.to_ansatz(q, num_features=1)
 
 
 def test_numpy_repeat_integer():
     assert ZZFeatureEncoder(np.int64(2)).to_ansatz(body(), num_features=1).num_inputs == 1
+    data = np.array([.2, .4])
+    np.testing.assert_allclose(ZZFeatureEncoder(np.int64(2))(data)[0].to_matrix(),
+                               ZZFeatureEncoder(2)(data)[0].to_matrix(), atol=1e-12, rtol=1e-12)
     assert len(ZZFeatureEncoder(0)(np.array([.2]))[0]) == 0
 
 
@@ -258,8 +261,8 @@ def test_failed_composition_preserves_all_source_state(encoder, measurement, fai
         encoder.to_ansatz(q, **options)
 
 
-@pytest.mark.parametrize('bad', [np.bool_(True), 0])
-def test_invalid_repeats_preserve_pending_gradients_and_caches(bad):
+def test_zero_repeats_preserve_pending_gradients_and_caches():
+    encoder = ZZFeatureEncoder(0)
     q = body(2)
     q.set_differentiator('parameter_shift', shift=np.pi / 4)
     q.forward()
@@ -269,8 +272,8 @@ def test_invalid_repeats_preserve_pending_gradients_and_caches(bad):
     q.backward()
     q.eval()
     assert q._jacobian and q._gradient_valid and q._optimizer.cache
-    with source_unchanged(q), pytest.raises((TypeError, ValueError), match='n_repeats'):
-        ZZFeatureEncoder(bad).to_ansatz(q, num_features=2)
+    with source_unchanged(q), pytest.raises(ValueError, match='n_repeats must be a positive integer'):
+        encoder.to_ansatz(q, num_features=2)
 
 
 @pytest.mark.parametrize('explicit', [False, True])

@@ -44,7 +44,9 @@ class ZZFeatureEncoder:
         3. Creating entanglement with RZZ gates
 
     Args:
-        n_repeats (int): Number of times to repeat the encoding layers.
+        n_repeats (int): Nonnegative number of encoding layers. Python and
+            NumPy integers are accepted, excluding booleans. Zero produces
+            empty numerical circuits; to_ansatz requires a positive value.
             Defaults to 2.
         entanglement (str): Entanglement pattern.
             Options: "linear", "full", "circular".
@@ -55,7 +57,8 @@ class ZZFeatureEncoder:
         _entanglement (str): Entanglement pattern.
 
     Raises:
-        ValueError: If entanglement pattern is not supported.
+        TypeError: If n_repeats is not an integer or is a boolean.
+        ValueError: If n_repeats is negative or entanglement is unsupported.
 
     Examples:
         >>> # Linear entanglement: nearest-neighbor connections
@@ -79,18 +82,25 @@ class ZZFeatureEncoder:
         Initialize a ZZFeatureEncoder instance.
 
         Args:
-            n_repeats (int): Number of repetitions. Defaults to 2.
+            n_repeats (int): Nonnegative integer repetitions, excluding booleans.
+                Zero produces empty numerical circuits; to_ansatz requires
+                a positive value. Defaults to 2.
             entanglement (str): Entanglement pattern. Defaults to "linear".
 
         Raises:
-            ValueError: If entanglement pattern is not supported.
+            TypeError: If n_repeats is not an integer or is a boolean.
+            ValueError: If n_repeats is negative or entanglement is unsupported.
         """
         if entanglement not in ZZFeatureEncoder.__ENTANGLEMENT:
             raise ValueError(
                 f"ZZFeatureMap only supports three entanglements: "
                 f"'linear', 'full', and 'circular', got '{entanglement}'."
             )
-        self._n_repeats = n_repeats
+        if isinstance(n_repeats, (bool, np.bool_)) or not isinstance(n_repeats, (int, np.integer)):
+            raise TypeError("n_repeats must be a nonnegative integer")
+        if n_repeats < 0:
+            raise ValueError("n_repeats must be a nonnegative integer")
+        self._n_repeats = int(n_repeats)
         self._entanglement = entanglement
 
     def _get_entanglement_pairs(self, n_qubits: int) -> List[tuple]:
@@ -162,7 +172,7 @@ class ZZFeatureEncoder:
             for i, value in enumerate(values):
                 circuit.rz(i, 2 * np.pi * value)
             for i, j in self._get_entanglement_pairs(len(names)):
-                circuit.rzz(i, j, (np.pi - values[i]) * (np.pi - values[j]))
+                circuit.pauli_rzz(i, j, (np.pi - values[i]) * (np.pi - values[j]))
         return circuit
 
     def __call__(self, data: np.ndarray) -> List[Circuit]:
@@ -171,10 +181,13 @@ class ZZFeatureEncoder:
 
         Args:
             data (np.ndarray): Input data of shape (n_samples, n_features).
-                Should match n_qubits.
+                Should match n_qubits. Features must be real-valued.
 
         Returns:
             List[Circuit]: List of circuits with ZZFeatureMap encoding.
+
+        Raises:
+            ValueError: Features are complex, even if their imaginary parts are zero.
 
         Examples:
             >>> # Single sample
@@ -184,6 +197,11 @@ class ZZFeatureEncoder:
             >>> data = np.array([[0.5, 0.3], [0.7, 0.2]])
             >>> circuits = encoder(data)
         """
+        if np.iscomplexobj(data) or (
+            isinstance(data, np.ndarray) and data.dtype.kind == "O"
+            and any(np.iscomplexobj(value) for value in data.flat)
+        ):
+            raise ValueError("ZZ encoding requires real-valued features; complex inputs are not supported.")
         data = np.array([data]) if data.ndim == 1 else data
         n_qubits = len(data) if data.ndim == 1 else data.shape[1]
         enc_cirs = []
@@ -199,7 +217,7 @@ class ZZFeatureEncoder:
                 # Apply entanglement
                 pairs = self._get_entanglement_pairs(n_qubits)
                 for i, j in pairs:
-                    circuit.rzz(i, j, (np.pi - vec[i]) * (np.pi - vec[j]))
+                    circuit.pauli_rzz(i, j, (np.pi - vec[i]) * (np.pi - vec[j]))
             enc_cirs.append(circuit)
 
         return enc_cirs
